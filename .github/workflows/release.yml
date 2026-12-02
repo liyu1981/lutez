@@ -6,8 +6,8 @@ on:
       - 'v*'
 
 jobs:
-  build:
-    name: Build release binaries
+  build-and-release:
+    name: Build and Create Release
     runs-on: ubuntu-latest
 
     steps:
@@ -26,3 +26,12 @@ jobs:
           name: lutez-release
           path: dist/
           if-no-files-found: error
+
+      - name: Create GitHub Release
+        uses: softprops/action-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Release ${{ github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+          files: dist/*
+          generate_releasenotes: true
