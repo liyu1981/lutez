@@ -31,7 +31,21 @@ jobs:
         run: |
           gh release create ${{ github.ref_name }} \
             --title "lutez ${{ github.ref_name }}" \
-            --notes "Release binary artifacts" \
-            dist/*
+            --notes "Release binary artifacts for x86_64/arm64 Linux and WASM" \
+            --draft false \
+            --prerelease false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload release archives
+        run: |
+          gh release upload ${{ github.ref_name }} \
+            dist/lutez-${{ github.ref_name }}-x86_64-linux-gnu-static.tar.gz \
+            dist/lutez-${{ github.ref_name }}-x86_64-linux-gnu-dynamic.tar.gz \
+            dist/lutez-${{ github.ref_name }}-aarch64-linux-gnu-static.tar.gz \
+            dist/lutez-${{ github.ref_name }}-aarch64-linux-gnu-dynamic.tar.gz \
+            dist/lutez-${{ github.ref_name }}-wasm32-freestanding.tar.gz \
+            dist/SHA256SUMS \
+            --clobber
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
