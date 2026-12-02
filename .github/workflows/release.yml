@@ -5,32 +5,43 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: write
+
 jobs:
-  build-and-release:
-    name: Build and Create Release
+  release:
+    name: Build and publish release binaries
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Get tag version (strip v prefix)
-        run: echo "TAG_VERSION=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
-
-      - name: Save current versions
+      - name: Derive version from tag
         run: |
-          CURRENT_ZIGZON=$(sed -n 's/^[[:space:]]*\.version = "\([^"]*\)".*/\1/p' build.zig.zon)
-          CURRENT_TYPES=$(sed -n 's/.*pub const version_string = "\([^"]*\)".*/\1/p' src/types.zig)
-          echo "CURRENT_ZIGZON=$CURRENT_ZIGZON" >> "$GITHUB_ENV"
-          echo "CURRENT_TYPES=$CURRENT_TYPES" >> "$GITHUB_ENV"
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"
+          case "$version" in
+            "" | *[!0-9.]* | *.*.*.*)
+              echo "::error::tag '$tag' is not of the form vMAJOR.MINOR.PATCH"
+              exit 1
+              ;;
+          esac
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "Releasing $tag (version $version)"
 
-      - name: Update build.zig.zon and src/types.zig versions
+      - name: Sync version into sources
         run: |
-          TAG_VERSION=${{ env.TAG_VERSION }}
-          sed -i "s/^[[:space:]]*\.version = \"[^\"]*\"/.version = \"$TAG_VERSION\"/" build.zig.zon
-          sed -i 's/pub const version_string = "\([^"]*\)"/pub const version_string = "$TAG_VERSION"/' src/types.zig
-          echo "Updated versions to $TAG_VERSION"
+          set -euo pipefail
+          sed -i -E "s/^([[:space:]]*)\.version = \".*\"/\1.version = \"${VERSION}\"/" build.zig.zon
+          sed -i -E "s/pub const version_string = \"[^\"]*\"/pub const version_string = \"${VERSION}\"/" src/types.zig
+          echo "--- build.zig.zon ---"
+          grep -n '\.version' build.zig.zon
+          echo "--- src/types.zig ---"
+          grep -n 'version_string' src/types.zig
+          grep -q "\.version = \"${VERSION}\"" build.zig.zon
+          grep -q "version_string = \"${VERSION}\"" src/types.zig
 
       - name: Set up Zig
         uses: mlugg/setup-zig@v2
@@ -42,44 +53,44 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: lutez-release
+          name: lutez-${{ env.VERSION }}
           path: dist/
           if-no-files-found: error
 
-      - name: Create GitHub Release
-        uses: actions/create-release@v1
-        with:
-          tag_name: ${{ env.TAG_VERSION }}
-          release_name: Release ${{ env.TAG_VERSION }}
-          body: |
-            ## lutez ${{ env.TAG_VERSION }}
-
-            ### What's new
-            - Stable release of the lutez GFM parser library
-            - Added x86_64 and arm64 Linux binaries
-            - WebAssembly (WASM) support for general-purpose use
-            - C API header installed for native development
-            - Deterministic build artifacts with SHA256 checksums
-
-            ### Downloads
-            - `lutez-${{ env.TAG_VERSION }}-x86_64-linux-gnu-static.tar.gz`
-            - `lutez-${{ env.TAG_VERSION }}-x86_64-linux-gnu-dynamic.tar.gz`
-            - `lutez-${{ env.TAG_VERSION }}-aarch64-linux-gnu-static.tar.gz`
-            - `lutez-${{ env.TAG_VERSION }}-aarch64-linux-gnu-dynamic.tar.gz`
-            - `lutez-${{ env.TAG_VERSION }}-wasm32-freestanding.tar.gz`
-
-            ### SHA256SUMS
-            - Full checksum file included with release
-          draft: false
-          prerelease: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Restore build.zig.zon and src/types.zig versions
-        if: always()
+      - name: Write release notes
         run: |
-          CURRENT_ZIGZON=${{ env.CURRENT_ZIGZON }}
-          CURRENT_TYPES=${{ env.CURRENT_TYPES }}
-          sed -i "s/^[[:space:]]*\.version = \"[^\"]*\"/.version = \"$CURRENT_ZIGZON\"/" build.zig.zon
-          sed -i 's/pub const version_string = "\([^"]*\)"/pub const version_string = "$CURRENT_TYPES"/' src/types.zig
-          echo "Restored versions to $CURRENT_ZIGZON / $CURRENT_TYPES"
+          cat > RELEASE_NOTES.md <<EOF
+          ## lutez ${VERSION}
+
+          Release binaries for x86_64 and arm64 Linux, plus a portable WASM module.
+
+          ### Downloads
+          - \`lutez-${VERSION}-x86_64-linux-gnu-static.tar.gz\`
+          - \`lutez-${VERSION}-x86_64-linux-gnu-dynamic.tar.gz\`
+          - \`lutez-${VERSION}-aarch64-linux-gnu-static.tar.gz\`
+          - \`lutez-${VERSION}-aarch64-linux-gnu-dynamic.tar.gz\`
+          - \`lutez-${VERSION}-wasm32-freestanding.tar.gz\`
+          - \`SHA256SUMS\`
+
+          All archives are deterministic and checksummed.
+          EOF
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist/lutez-"${VERSION}"-*.tar.gz dist/SHA256SUMS)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::no release archives found in dist/"
+            ls -la dist || true
+            exit 1
+          fi
+          printf 'Uploading:\n%s\n' "${files[@]}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "lutez ${VERSION}" --notes-file RELEASE_NOTES.md
+            gh release upload "$TAG" "${files[@]}" --clobber
+          else
+            gh release create "$TAG" --title "lutez ${VERSION}" --notes-file RELEASE_NOTES.md "${files[@]}"
+          fi
