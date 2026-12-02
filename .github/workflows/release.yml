@@ -1,0 +1,37 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-and-release:
+    name: Build and Create Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+
+      - name: Build release binaries
+        run: tools/build-release.sh --skip-tests --clean
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lutez-release
+          path: dist/
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        uses: softprops/action-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Release ${{ github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+          files: dist/*
+          generate_releasenotes: true

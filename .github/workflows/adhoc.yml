@@ -1,0 +1,36 @@
+name: Adhoc Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      optimize:
+        description: 'Optimization level'
+        required: false
+        default: ReleaseSafe
+        type: choice
+        options:
+          - ReleaseSafe
+          - ReleaseFast
+          - ReleaseSmall
+
+jobs:
+  build:
+    name: Build release binaries
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+
+      - name: Build release binaries
+        run: tools/build-release.sh --skip-tests --clean --optimize "${{ github.event.inputs.optimize }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lutez-adhoc
+          path: dist/
+          if-no-files-found: error
