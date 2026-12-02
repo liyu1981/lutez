@@ -28,10 +28,10 @@ jobs:
           if-no-files-found: error
 
       - name: Create GitHub Release
-        uses: softprops/action-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: Release ${{ github.ref_name }}
-          token: ${{ secrets.GITHUB_TOKEN }}
-          files: dist/*
-          generate_releasenotes: true
+        run: |
+          gh release create ${{ github.ref_name }} \
+            --title "lutez ${{ github.ref_name }}" \
+            --notes "Release binary artifacts" \
+            dist/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
