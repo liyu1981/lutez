@@ -28,8 +28,28 @@ jobs:
           if-no-files-found: error
 
       - name: Create GitHub Release
-        run: |
-          gh release create ${{ github.ref_name }} \
-            --title "lutez ${{ github.ref_name }}" \
-            --notes "See release notes" \
-            dist/*
+        uses: actions/create-release@v1
+        with:
+          tag_name: ${{ github.ref_name }}
+          release_name: Release ${{ github.ref_name }}
+          body: |
+            ## lutez ${{ github.ref_name }}
+
+            ### What's new
+            - Stable release of the lutez GFM parser library
+            - Added x86_64 and arm64 Linux binaries
+            - WebAssembly (WASM) support for general-purpose use
+            - C API header installed for native development
+            - Deterministic build artifacts with SHA256 checksums
+
+            ### Downloads
+            - `lutez-${{ github.ref_name }}-x86_64-linux-gnu-static.tar.gz`
+            - `lutez-${{ github.ref_name }}-x86_64-linux-gnu-dynamic.tar.gz`
+            - `lutez-${{ github.ref_name }}-aarch64-linux-gnu-static.tar.gz`
+            - `lutez-${{ github.ref_name }}-aarch64-linux-gnu-dynamic.tar.gz`
+            - `lutez-${{ github.ref_name }}-wasm32-freestanding.tar.gz`
+
+            ### SHA256SUMS
+            - Full checksum file included with release
+          draft: false
+          prerelease: false
