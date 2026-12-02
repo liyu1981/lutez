@@ -18,16 +18,19 @@ jobs:
       - name: Get tag version (strip v prefix)
         run: echo "TAG_VERSION=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
 
-      - name: Save current version
+      - name: Save current versions
         run: |
-          CURRENT_VERSION=$(sed -n 's/^[[:space:]]*\.version = "\([^"]*\)".*/\1/p' build.zig.zon)
-          echo "CURRENT_VERSION=$CURRENT_VERSION" >> "$GITHUB_ENV"
+          CURRENT_ZIGZON=$(sed -n 's/^[[:space:]]*\.version = "\([^"]*\)".*/\1/p' build.zig.zon)
+          CURRENT_TYPES=$(sed -n 's/.*pub const version_string = "\([^"]*\)".*/\1/p' src/types.zig)
+          echo "CURRENT_ZIGZON=$CURRENT_ZIGZON" >> "$GITHUB_ENV"
+          echo "CURRENT_TYPES=$CURRENT_TYPES" >> "$GITHUB_ENV"
 
-      - name: Update build.zig.zon version
+      - name: Update build.zig.zon and src/types.zig versions
         run: |
           TAG_VERSION=${{ env.TAG_VERSION }}
           sed -i "s/^[[:space:]]*\.version = \"[^\"]*\"/.version = \"$TAG_VERSION\"/" build.zig.zon
-          echo "Updated version to $TAG_VERSION"
+          sed -i 's/pub const version_string = "\([^"]*\)"/pub const version_string = "$TAG_VERSION"/' src/types.zig
+          echo "Updated versions to $TAG_VERSION"
 
       - name: Set up Zig
         uses: mlugg/setup-zig@v2
@@ -72,9 +75,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Restore build.zig.zon version
+      - name: Restore build.zig.zon and src/types.zig versions
         if: always()
         run: |
-          CURRENT_VERSION=${{ env.CURRENT_VERSION }}
-          sed -i "s/^[[:space:]]*\.version = \"[^\"]*\"/.version = \"$CURRENT_VERSION\"/" build.zig.zon
-          echo "Restored version to $CURRENT_VERSION"
+          CURRENT_ZIGZON=${{ env.CURRENT_ZIGZON }}
+          CURRENT_TYPES=${{ env.CURRENT_TYPES }}
+          sed -i "s/^[[:space:]]*\.version = \"[^\"]*\"/.version = \"$CURRENT_ZIGZON\"/" build.zig.zon
+          sed -i 's/pub const version_string = "\([^"]*\)"/pub const version_string = "$CURRENT_TYPES"/' src/types.zig
+          echo "Restored versions to $CURRENT_ZIGZON / $CURRENT_TYPES"
