@@ -31,27 +31,5 @@ jobs:
         run: |
           gh release create ${{ github.ref_name }} \
             --title "lutez ${{ github.ref_name }}" \
-            --notes "$(cat <<'EOF'
-## lutez ${{ github.ref_name }}
-
-### What's new
-- Stable release of the lutez GFM parser library
-- Added x86_64 and arm64 Linux binaries
-- WebAssembly (WASM) support for general-purpose use
-- C API header installed for native development
-- Deterministic build artifacts with SHA256 checksums
-
-### Downloads
-- `lutez-${{ github.ref_name }}-x86_64-linux-gnu-static.tar.gz`
-- `lutez-${{ github.ref_name }}-x86_64-linux-gnu-dynamic.tar.gz`
-- `lutez-${{ github.ref_name }}-aarch64-linux-gnu-static.tar.gz`
-- `lutez-${{ github.ref_name }}-aarch64-linux-gnu-dynamic.tar.gz`
-- `lutez-${{ github.ref_name }}-wasm32-freestanding.tar.gz`
-
-### SHA256SUMS
-- Full checksum file included with release
-EOF
-)" \
+            --notes "See release notes" \
             dist/*
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
