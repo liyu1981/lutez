@@ -27,27 +27,30 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-      - name: Create GitHub Release
-        run: |
-          VERSION=${GITHUB_REF_NAME#v}
-          gh release create "$VERSION" \
-            --title "lutez $VERSION" \
-            --notes "Release binary artifacts for x86_64/arm64 Linux and WASM" \
-            --draft false \
-            --prerelease false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Create Release
+        uses: actions/create-release@v1
+        with:
+          tag_name: ${{ github.ref_name }}
+          release_name: Release ${{ github.ref_name }}
+          body: |
+            ## lutez ${{ github.ref_name }}
 
-      - name: Upload release archives
-        run: |
-          VERSION=${GITHUB_REF_NAME#v}
-          gh release upload "$VERSION" \
-            dist/lutez-$VERSION-x86_64-linux-gnu-static.tar.gz \
-            dist/lutez-$VERSION-x86_64-linux-gnu-dynamic.tar.gz \
-            dist/lutez-$VERSION-aarch64-linux-gnu-static.tar.gz \
-            dist/lutez-$VERSION-aarch64-linux-gnu-dynamic.tar.gz \
-            dist/lutez-$VERSION-wasm32-freestanding.tar.gz \
-            dist/SHA256SUMS \
-            --clobber
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            ### What's new
+            - Stable release of the lutez GFM parser library
+            - Added x86_64 and arm64 Linux binaries
+            - WebAssembly (WASM) support for general-purpose use
+            - C API header installed for native development
+            - Deterministic build artifacts with SHA256 checksums
+
+            ### Downloads
+            - `lutez-${{ github.ref_name }}-x86_64-linux-gnu-static.tar.gz`
+            - `lutez-${{ github.ref_name }}-x86_64-linux-gnu-dynamic.tar.gz`
+            - `lutez-${{ github.ref_name }}-aarch64-linux-gnu-static.tar.gz`
+            - `lutez-${{ github.ref_name }}-aarch64-linux-gnu-dynamic.tar.gz`
+            - `lutez-${{ github.ref_name }}-wasm32-freestanding.tar.gz`
+
+            ### SHA256SUMS
+            - Full checksum file included with release
+          draft: false
+          prerelease: false
+          token: ${{ secrets.GITHUB_TOKEN }}
